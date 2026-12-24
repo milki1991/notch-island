@@ -57,3 +57,7 @@ There is no server, account or analytics. The only network request is for the al
 - The music bars are animated, not measured from the sound.
 
 Not affiliated with Apple, Anthropic, OpenAI, xAI or Spotify.
+
+## License
+
+[MIT](LICENSE)
