@@ -117,6 +117,16 @@ final class App: NSObject, NSApplicationDelegate {
 }
 
 // Same as ticking "Open at login" in Customize; prints the result and exits.
+// Up to version 1.1 the app was called Notch Island and kept its settings under another name.
+if !UserDefaults.standard.bool(forKey: "movedSettings") {
+    for (k, v) in UserDefaults.standard.persistentDomain(forName: "local.notch-island") ?? [:] { UserDefaults.standard.set(v, forKey: k) }
+    UserDefaults.standard.set(true, forKey: "movedSettings")
+}
+if CommandLine.arguments.contains("--disable-login") {
+    do { try SMAppService.mainApp.unregister() } catch { print("error: \(error.localizedDescription)") }
+    print("login status: \(SMAppService.mainApp.status.rawValue) (0 = off)")
+    exit(0)
+}
 if CommandLine.arguments.contains("--enable-login") {
     do { try SMAppService.mainApp.register() } catch { print("error: \(error.localizedDescription)") }
     print("login status: \(SMAppService.mainApp.status.rawValue) (1 = enabled, 2 = needs approval)")

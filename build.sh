@@ -11,7 +11,7 @@ cat > "$APP/Contents/Info.plist" <<'P'
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Milki Notch Island</string>
 <key>CFBundleDisplayName</key><string>Milki Notch Island</string>
-<key>CFBundleIdentifier</key><string>local.notch-island</string>
+<key>CFBundleIdentifier</key><string>io.github.milki1991.notch-island</string>
 <key>CFBundleExecutable</key><string>NotchIsland</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
