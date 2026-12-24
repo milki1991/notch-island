@@ -16,6 +16,7 @@ final class HostView: NSHostingView<IslandView> {
 final class App: NSObject, NSApplicationDelegate {
     let model = Model()
     var panel: Panel!
+    var setup: SetupWindow?
     var inside: Date?, outside: Date?
     let canvas = CGSize(width: 760, height: 520)
     let pinned = CommandLine.arguments.contains("--open")
@@ -48,10 +49,19 @@ final class App: NSObject, NSApplicationDelegate {
         model.isOpen = pinned
         model.customizing = CommandLine.arguments.contains("--customize")
         model.start()
+        model.openSetup = { [weak self] in self?.showSetup() }
+        if !Setup.done, !pinned { showSetup() }
         let t = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in self?.trackPointer() }
         t.tolerance = 0.03
         RunLoop.main.add(t, forMode: .common)
     }
+
+    func showSetup() {
+        if setup == nil { setup = SetupWindow(model: model) { [weak self] in self?.setup = nil } }
+        setup?.show()
+    }
+    /// Opening the app again from Finder brings back the setup, as there is no Dock icon to click.
+    func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows v: Bool) -> Bool { showSetup(); return false }
 
     /// The built-in display when it has a notch; otherwise a pill on the main display.
     func place() {

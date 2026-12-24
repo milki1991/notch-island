@@ -4,29 +4,23 @@ import AppKit
 /// unread badge, whether they are replying (needs Accessibility), and for Grok Bot
 /// whether it is running something on this Mac.
 final class AppReader {
-    private let apps: [(item: Item, name: String, bundle: String)] = [
-        (.claudeApp, "Claude", "com.anthropic.claudefordesktop"),
-        (.duet, "Claude Duet", "com.anthropic.aibo.macOS"),
-        (.codex, "ChatGPT", "com.openai.codex"),
-        (.grok, "Grok Bot", "com.anysphere.sand"),
-    ]
     private var badges: [String: Int] = [:]
     private var checked = Date.distantPast
     private let watcher = ReplyWatcher()
     private var turns: [String: (reply: ReplyWatcher.Reply?, since: Date)] = [:]
     private let sample = ProcessInfo.processInfo.environment["NOTCH_HOME"].map { $0 + "/replies.json" }   // test data
 
-    func read() -> [Agent] {
+    func read(_ apps: [AIApp]) -> [Agent] {
         let refresh = Date().timeIntervalSince(checked) > 3
         if refresh { checked = Date() }
-        return apps.compactMap { app in
+        return apps.filter(\.on).compactMap { app in
             guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundle).first else { return nil }
             if refresh { badges[app.bundle] = badge(app.bundle) }
             let unread = badges[app.bundle] ?? 0
             let reply = replying(app.bundle, running.processIdentifier)
-            let onMac = app.item == .grok && grokBusy()
+            let onMac = app.bundle == "com.anysphere.sand" && grokBusy()
             let busy = onMac || reply != nil
-            return Agent(id: "app:" + app.bundle, item: app.item, source: app.name, name: app.name, folder: "",
+            return Agent(id: "app:" + app.bundle, item: .app, source: app.name, name: app.name, folder: "",
                          state: busy ? .working : unread > 0 ? .unread : .idle,
                          since: turns[app.bundle]?.since ?? running.launchDate ?? .distantPast,
                          detail: onMac ? "Running something on this Mac" : reply != nil ? replyLine(reply!, app.name) : unread > 0 ? "\(unread) unread" : "Open, nothing new",

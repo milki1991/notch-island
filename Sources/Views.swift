@@ -64,8 +64,6 @@ struct Spinner: NSViewRepresentable {
 /// The app's own icon, as the Dock shows it.
 struct AppIcon: View {
     var bundle: String, size: CGFloat
-    init(item: Item, size: CGFloat) { bundle = item.iconBundle; self.size = size }
-    init(bundle: String, size: CGFloat) { self.bundle = bundle; self.size = size }
     private static var cache: [String: NSImage] = [:]
     private static func icon(_ b: String) -> NSImage? {
         if let i = cache[b] { return i }
@@ -156,7 +154,17 @@ struct Wings: View {
     }
     @ViewBuilder private var left: some View {
         if let a = model.closed.first {
-            HStack(spacing: 3) { AppIcon(item: a.item, size: 20); StateMark(state: a.state).scaleEffect(0.85) }
+            HStack(spacing: 3) {
+                HStack(spacing: 0) {
+                    ForEach(model.stack) { agent in
+                        AppIcon(bundle: agent.iconBundle, size: model.stack.count > 1 ? 19 : 20)
+                            .frame(width: model.stack.count > 1 ? Model.stackStep : 20)
+                            .transition(.scale(scale: 0.5).combined(with: .opacity))
+                    }
+                }
+                StateMark(state: a.state).scaleEffect(0.85)
+            }
+            .animation(.spring(response: 0.38, dampingFraction: 0.75), value: model.stack.map(\.id))
         }
         else if model.playing, let t = model.track {
             Cover(track: t, art: model.art, size: 22).matchedGeometryEffect(id: "cover", in: space)
@@ -182,7 +190,7 @@ struct PeekView: View {
     var body: some View {
         Button { reveal(agent); model.peek = nil } label: {
             HStack(spacing: 10) {
-                AppIcon(item: agent.item, size: 24)
+                AppIcon(bundle: agent.iconBundle, size: 24)
                 Text(agent.name).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white)
                 Spacer(minLength: 8)
                 Text(agent.state == .waiting ? "Needs you" : agent.state == .unread ? "\(agent.unread) unread" : "Finished")
@@ -283,7 +291,7 @@ struct AgentRow: View {
     var body: some View {
         Button { reveal(agent) } label: {
             HStack(spacing: 12) {
-                AppIcon(item: agent.item, size: 30).opacity(agent.state == .idle ? 0.7 : 1)
+                AppIcon(bundle: agent.iconBundle, size: 30).opacity(agent.state == .idle ? 0.7 : 1)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(agent.name).font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(agent.state == .idle ? .white.opacity(0.75) : .white)
@@ -460,6 +468,19 @@ struct CustomizeView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("AI apps").font(.system(size: 11.5)).foregroundStyle(soft).padding(.leading, 8).padding(.bottom, 4)
+                    ScrollView(showsIndicators: false) {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(model.prefs.apps) { a in
+                                CheckRow(title: a.name, on: a.on, icon: a.bundle) { model.setApp(a, !a.on) }
+                            }
+                        }
+                    }
+                    .frame(height: min(CGFloat(model.prefs.apps.count) * 28, 140))
+                    TextButton(title: "Add an app…") { model.chooseApps() }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 ForEach(Item.groups, id: \.title) { g in
                     VStack(alignment: .leading, spacing: 0) {
                         Text(g.title).font(.system(size: 11.5)).foregroundStyle(soft).padding(.leading, 8).padding(.bottom, 4)
@@ -480,6 +501,7 @@ struct CustomizeView: View {
                 if !model.prefs.hidden.isEmpty {
                     TextButton(title: "Show \(model.prefs.hidden.count) hidden") { model.unhideAll() }
                 }
+                TextButton(title: "Setup") { model.openSetup() }
                 TextButton(title: "Quit") { NSApp.terminate(nil) }
             }
             .frame(height: 44)
@@ -496,7 +518,7 @@ struct CustomizeView: View {
 }
 
 struct CheckRow: View {
-    var title: String, on: Bool
+    var title: String, on: Bool, icon: String? = nil
     var action: () -> Void
     let hovering = State(initialValue: false)
     var body: some View {
@@ -504,6 +526,7 @@ struct CheckRow: View {
             HStack(spacing: 8) {
                 Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 14, weight: .medium))
                     .foregroundStyle(on ? mint : .white.opacity(0.45))
+                if let icon { AppIcon(bundle: icon, size: 18).opacity(on ? 1 : 0.5) }
                 Text(title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(on ? .white : soft).lineLimit(1)
                 Spacer(minLength: 0)
             }

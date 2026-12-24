@@ -24,6 +24,7 @@ final class Model: ObservableObject {
     let music = Music()
     let calendar = CalendarFeed()
     let tray = Tray()
+    var openSetup: () -> Void = {}
     private var watch: AnyCancellable?
 
     private let reader = AgentReader()
@@ -40,7 +41,7 @@ final class Model: ObservableObject {
         music.start()
         calendar.onChange = { [weak self] in self?.slowRefresh() }
         calendar.start()
-        if shows(.event), calendar.undecided { calendar.request { [weak self] in self?.slowRefresh() } }
+        if Setup.done, shows(.event), calendar.undecided { calendar.request { [weak self] in self?.slowRefresh() } }
         // Just launched, the frontmost app can be this one; the menu bar still belongs to the app in use.
         front = NSWorkspace.shared.menuBarOwningApplication?.bundleIdentifier ?? NSWorkspace.shared.frontmostApplication?.bundleIdentifier
         NSWorkspace.shared.notificationCenter.addObserver(
@@ -87,9 +88,10 @@ final class Model: ObservableObject {
         if isOpen || !active.isEmpty { now = Date() }
         guard !reading else { return }
         reading = true
+        let apps = prefs.apps
         queue.async { [weak self] in
             guard let self else { return }
-            let found = self.reader.read()
+            let found = self.reader.read(apps)
             DispatchQueue.main.async { self.apply(found); self.reading = false }
         }
     }
@@ -132,19 +134,22 @@ final class Model: ObservableObject {
 
     func shows(_ item: Item) -> Bool { prefs.on.contains(item) }
 
-    func set(_ item: Item, _ value: Bool) {
+    func set(_ item: Item, _ value: Bool, ask: Bool = true) {
         prefs.set(item, value)
         refilter()
         if item == .event {
             slowRefresh()
-            if value, !calendar.granted { calendar.request { [weak self] in self?.slowRefresh() } }
+            if value, ask, !calendar.granted { calendar.request { [weak self] in self?.slowRefresh() } }
         }
     }
+    func setApp(_ a: AIApp, _ on: Bool) { prefs.setApp(a.bundle, on); refilter() }
+    func chooseApps() { AIApp.choose { [weak self] in self?.addApps($0) } }
+    func addApps(_ a: [AIApp]) { prefs.add(a); refilter() }
     func hide(_ a: Agent) { prefs.hide(a.id); refilter() }
     func unhideAll() { prefs.unhideAll(); refilter() }
 
     private func visible(_ a: Agent) -> Bool {
-        shows(a.item) && !prefs.hidden.contains(a.id) && (a.state != .idle || shows(.idle))
+        (a.item == .claude ? shows(.claude) : prefs.follows(a.isApp ? a.bundle : a.iconBundle)) && !prefs.hidden.contains(a.id) && (a.state != .idle || shows(.idle))
     }
     /// You can already see it, so the closed notch stays out of the way.
     func inUse(_ a: Agent) -> Bool { shows(.quietInFront) && a.bundle != nil && a.bundle == front }
@@ -170,6 +175,14 @@ final class Model: ObservableObject {
     var unread: Int { agents.reduce(0) { $0 + $1.unread } }
     /// What the closed notch shows: the same, minus the app you are using.
     var closed: [Agent] { agents.filter { $0.state.rawValue <= AgentState.unread.rawValue && !inUse($0) } }
+    /// One icon per busy agent, at most three. Different apps come before a second one from the same app.
+    var stack: [Agent] {
+        let busy = closed.filter { $0.state != .unread }, pool = busy.isEmpty ? closed : busy
+        var seen = Set<String>()
+        let firsts = pool.filter { seen.insert($0.iconBundle).inserted }
+        let rest = pool.filter { a in !firsts.contains { $0.id == a.id } }
+        return Array((firsts + rest).prefix(3))
+    }
     /// Unlike the agents, music shows even while its own app is in front.
     var playing: Bool { shows(.music) && musicLive && track != nil }
     var hasWings: Bool { shows(.wings) && (!closed.isEmpty || playing) }
@@ -181,7 +194,11 @@ final class Model: ObservableObject {
     // MARK: Geometry, shared by the view and the pointer check
 
     /// Wider when the timer and the music bars share a side.
-    var wing: CGFloat { playing && !closed.isEmpty ? 66 : 54 }
+    var wing: CGFloat {
+        let icons = 42 + CGFloat(max(1, stack.count) - 1) * Self.stackStep + (stack.count > 1 ? 8 : 12)
+        return max(icons, playing && !closed.isEmpty ? 66 : 54)
+    }
+    static let stackStep: CGFloat = 18
     var footerHeight: CGFloat { track == nil ? 52 : 64 }
     static let rowHeight: CGFloat = 48, customizeHeight: CGFloat = 266
     static let eventHeight: CGFloat = 42, dayHeight: CGFloat = 24, sectionTitle: CGFloat = 26

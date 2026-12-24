@@ -17,6 +17,14 @@ struct Agent: Identifiable, Equatable {
     var bundle: String?       // the app it lives in
     var unread = 0
     var isApp = false
+    /// Whose icon stands for it. Claude Code in a terminal is still Claude.
+    var iconBundle: String {
+        switch item {
+        case .codex: return "com.openai.codex"
+        case .app: return bundle ?? ""
+        default: return "com.anthropic.claudefordesktop"
+        }
+    }
 }
 
 /// Reads what Claude Code and Codex already write to disk. Read-only.
@@ -37,7 +45,7 @@ final class AgentReader {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
 
-    func read() -> [Agent] { claude() + codex() + apps.read() }
+    func read(_ list: [AIApp]) -> [Agent] { claude() + codex() + apps.read(list) }
 
     // MARK: Claude Code — one JSON file per live session
 

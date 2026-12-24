@@ -1,27 +1,45 @@
 # Notch Island
 
-Turns the MacBook notch into a Dynamic Island for your AI agents, calendar, music and files. Native Swift, no dependencies.
+Turns the MacBook notch into a Dynamic Island for your AI apps, calendar, music and files.
+
+![Notch Island showing working agents, music, a file drop and the open view](docs/demo.gif)
+
+## Download
+
+1. Download **[Notch Island.dmg](https://github.com/milki1991/notch-island/releases/latest/download/Notch.Island.dmg)** and open it.
+2. Drag **Notch Island** onto **Applications**, then open it from there.
+3. The first time, macOS says it can't check the app, because it isn't registered with Apple. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
+
+A short setup then finds your AI apps and lets you choose what to show. Needs macOS 14 or later, on Apple silicon or Intel.
+
+<img src="docs/setup.png" width="480" alt="Setup page with a list of AI apps to choose from">
 
 ## What it does
 
 **Closed**, it looks like the normal notch until something is happening:
 
-- An AI agent is working, needs you, or has finished. The app you are using is skipped, since you can already see it.
+- An AI is working, needs you, or has finished. When several work at once, you see an icon for each, up to three.
 - Music is playing: album cover and moving bars, tinted from the cover.
 - You grab a file: a drop area springs open until you let go.
 
+| Several AIs working | Music playing |
+|---|---|
+| ![](docs/agent.png) | ![](docs/music.png) |
+
 **Open** (move the pointer onto the notch):
 
-- **AI agents:** Claude Code sessions with what each is doing now, Codex tasks, and the Claude, ChatGPT, Claude Duet and Grok Bot apps. Click one to jump to it.
+- **AI apps:** any app you add. Common ones are found for you. Claude Code and Codex also show each session or task. Click one to jump to it.
 - **Calendar:** what is on now and in the next 7 days.
 - **File tray:** drop files in, click to open, drag out when needed. It only points to your files and never copies or deletes them.
 - **Music:** Spotify and Apple Music controls.
 
-Click the gear to choose what appears, or to open it at login.
+![The open notch with AI apps, calendar, file tray and music](docs/open.png)
 
-## Install
+Click the gear to add or remove AI apps, choose what appears, or open it at login. If you don't want to see the app you are already using, turn on **Hide the app I'm using**.
 
-Needs macOS 14 or later, an Apple silicon Mac and the Xcode Command Line Tools (`xcode-select --install`).
+## Build it yourself
+
+Needs the Xcode Command Line Tools (`xcode-select --install`). `./package.sh` makes the download file.
 
 ```bash
 git clone https://github.com/milki1991/notch-island.git
@@ -43,7 +61,7 @@ All optional. macOS asks for each one.
 | Automation (Spotify, Music) | Album covers and the playback buttons |
 | Accessibility | Seeing when an AI app is replying, by looking for its Stop button and the chat's title |
 
-The app is signed ad hoc, so macOS treats every rebuild as a new app and asks again.
+The app is signed ad hoc, so macOS treats every new version as a new app and asks again.
 
 ## Privacy
 
@@ -52,6 +70,8 @@ There is no server, account or analytics. The only network request is for the al
 ## Limitations
 
 - Agent status relies on undocumented local files and may break when those apps update.
+- For most AI apps the notch can show only what they expose: whether they are replying, and an unread count if they put one on their Dock icon. How well this works varies by app, and not every app has been tested.
+- AI used in a browser tab is not detected. Save the site as an app (in Safari, File > Add to Dock) and add that instead.
 - Reply detection sees only the chat open in the window, and matches English button labels.
 - Codex does not record when it is waiting for you, so it shows only working or idle.
 - The music bars are animated, not measured from the sound.
