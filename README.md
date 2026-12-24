@@ -34,7 +34,7 @@ A short setup then finds your AI apps and lets you choose what to show. Needs ma
 - **AI apps:** any app you add. Common ones are found for you. Claude Code and Codex also show each session or task. Click one to jump to it.
 - **Calendar:** what is on now and in the next 7 days.
 - **File tray:** drop files in, click to open, drag out when needed. It only points to your files and never copies or deletes them.
-- **Music:** cover and controls for whatever is playing, in a music app or a browser.
+- **Music:** cover and controls for whatever music app is playing.
 
 ![The open notch with AI apps, calendar, file tray and music](docs/open.png)
 
@@ -80,7 +80,7 @@ What is playing comes from macOS itself. Only if that stops working does the app
 - Codex does not record when it is waiting for you, so it shows only working or idle.
 - Notifications show only when macOS shows a banner for them, so not in a Focus or for apps with banners turned off.
 - Reading what is playing uses a private part of macOS and may break with an update. Spotify and Apple Music have a fallback.
-- Browsers count as players, so a video in a tab can appear as music.
+- Music in a browser tab is not shown, because macOS cannot tell it from a video or a call.
 - The music bars are animated, not measured from the sound.
 
 Not affiliated with Apple, Anthropic, OpenAI, xAI or Spotify.

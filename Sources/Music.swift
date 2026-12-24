@@ -6,8 +6,9 @@ struct Track: Equatable {
     var cover = ""    // changes when a better cover arrives
 }
 
-/// Follows whatever macOS says is playing, so any player works without a permission. Should a
-/// macOS update close that off, Spotify and Apple Music still work through their own announcements.
+/// Follows whatever macOS says is playing, so any music app works without a permission. Browsers are
+/// left out: a video or a call in a tab is not music. Spotify and Apple Music also announce their songs,
+/// which covers the time a browser has macOS's attention, or a macOS update that closes the first way off.
 final class Music {
     enum Command: Int { case toggle = 2, next = 4, previous = 5
         var script: String { self == .toggle ? "playpause" : self == .next ? "next track" : "previous track" }
@@ -17,6 +18,9 @@ final class Music {
     static let apps = ["Spotify": "com.spotify.client", "Music": "com.apple.Music"]
     private var watcher: Process?
     private var system = false, asked = 0, restarts = 0
+    private var browserHasIt = false
+    private var current: Track?, announced: Track?   // shown now, and last said by Spotify or Apple Music
+    private var direct: Bool { !system || browserHasIt }   // talk to the player itself
 
     /// The player used last, then Spotify, then Apple Music.
     static var preferred: (name: String, bundle: String, url: URL)? {
@@ -29,11 +33,12 @@ final class Music {
         if let known = apps.first(where: { $0.value == bundle }) { return known.key }
         return NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundle)?.deletingPathExtension().lastPathComponent ?? ""
     }
-    /// A browser plays music too, but opening one is no shortcut to it.
     private static let browsers: Set<String> = Set(NSWorkspace.shared.urlsForApplications(toOpen: URL(string: "https://example.com")!)
         .compactMap { Bundle(url: $0)?.bundleIdentifier })
 
-    func start() { watchSystem() }
+    func start() { announcements(); watchSystem() }
+
+    private func show(_ t: Track?) { current = t; onChange?(t) }
 
     // MARK: Any player
 
@@ -67,7 +72,7 @@ final class Music {
         p.arguments = ["-l", "JavaScript", "-e", Self.watch]
         p.standardOutput = pipe
         p.standardError = FileHandle.nullDevice
-        guard (try? p.run()) != nil else { announcements(); return }
+        guard (try? p.run()) != nil else { return }
         watcher = p
         DispatchQueue.global(qos: .utility).async { [weak self] in
             var rest = Data()
@@ -84,19 +89,28 @@ final class Music {
     }
     private func heard(_ l: Line) {
         system = true
-        guard let title = l.title, let bundle = l.bundle, !bundle.isEmpty else { onChange?(nil); return }
-        if !Self.browsers.contains(bundle) { UserDefaults.standard.set(bundle, forKey: "lastPlayer") }
-        onChange?(Track(app: Self.name(bundle), title: title, artist: l.artist ?? "", playing: l.playing ?? false, bundle: bundle, cover: l.cover ?? ""))
+        guard let title = l.title, let bundle = l.bundle, !bundle.isEmpty else { browserHasIt = false; show(nil); return }
+        browserHasIt = Self.browsers.contains(bundle)
+        if browserHasIt {
+            // Keep the music app's own song, if it has one.
+            if let c = current, c.bundle != announced?.bundle { show(announced) }
+            else if current == nil, let announced { show(announced) }
+            return
+        }
+        UserDefaults.standard.set(bundle, forKey: "lastPlayer")
+        let t = Track(app: Self.name(bundle), title: title, artist: l.artist ?? "", playing: l.playing ?? false, bundle: bundle, cover: l.cover ?? "")
+        announced = Self.apps.values.contains(bundle) ? t : announced
+        show(t)
     }
     private func watcherEnded() {
         watcher = nil
         restarts += 1
-        guard system, restarts < 5 else { system = false; announcements(); return }
+        guard system, restarts < 5 else { system = false; return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.watchSystem() }
     }
 
     func send(_ c: Command, to t: Track) {
-        guard system else {
+        guard !direct else {
             if Self.apps[t.app] != nil, running(t.bundle) { run("/usr/bin/osascript", ["-e", "tell application \"\(t.app)\" to \(c.script)"]) { _ in } }
             return
         }
@@ -115,7 +129,7 @@ final class Music {
     func fetchArt(for t: Track) {
         asked += 1
         let id = asked
-        guard system, let lib = Bundle.main.privateFrameworksURL?.appendingPathComponent("cover.dylib").path else { askPlayer(t); return }
+        guard !direct, let lib = Bundle.main.privateFrameworksURL?.appendingPathComponent("cover.dylib").path else { askPlayer(t); return }
         systemArt(lib) { [weak self] image in
             guard let self, self.asked == id else { return }
             if let image { self.onArt?(t, image); return }
@@ -142,15 +156,22 @@ final class Music {
             c.addObserver(forName: .init(note), object: nil, queue: .main) { [weak self] n in
                 let i = n.userInfo ?? [:]
                 let state = i["Player State"] as? String ?? "Stopped"
-                guard state != "Stopped", let title = i["Name"] as? String else { self?.onChange?(nil); return }
-                self?.onChange?(Track(app: app, title: title, artist: i["Artist"] as? String ?? "", playing: state == "Playing", bundle: Self.apps[app]!))
+                guard let self else { return }
+                if state != "Stopped", let title = i["Name"] as? String {
+                    var t = Track(app: app, title: title, artist: i["Artist"] as? String ?? "", playing: state == "Playing", bundle: Self.apps[app]!)
+                    if let c = self.current, c.title == t.title, c.artist == t.artist { t.cover = c.cover }   // keep the cover it has
+                    self.announced = t
+                } else if self.announced?.app == app { self.announced = nil }
+                if self.direct { self.show(self.announced) }
             }
         }
         // A player that quits doesn't always say it stopped.
         NSWorkspace.shared.notificationCenter.addObserver(
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main) { [weak self] n in
             let id = (n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
-            if Self.apps.values.contains(id ?? "") { self?.onChange?(nil) }
+            guard let self, let id, id == self.announced?.bundle else { return }
+            self.announced = nil
+            if self.direct { self.show(nil) }
         }
     }
     /// macOS checks with you the first time.
