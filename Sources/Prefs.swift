@@ -2,7 +2,7 @@ import Foundation
 
 /// Everything the user can put in the notch or keep out of it.
 enum Item: String, CaseIterable {
-    case claude, codex, app, idle, music, event, tray, battery, wings, needsYou, finished, quietInFront
+    case claude, codex, app, idle, music, event, tray, battery, wings, needsYou, finished, notices, quietInFront
 
     var title: String {
         switch self {
@@ -17,11 +17,12 @@ enum Item: String, CaseIterable {
         case .wings: return "Live status"
         case .needsYou: return "Needs-you alerts"
         case .finished: return "Finished alerts"
+        case .notices: return "App notifications"
         }
     }
     static let groups: [(title: String, items: [Item])] = [
         ("Show", [.claude, .idle, .music, .event, .tray, .battery]),
-        ("When closed", [.wings, .needsYou, .finished, .quietInFront]),
+        ("When closed", [.wings, .needsYou, .finished, .notices, .quietInFront]),
     ]
 }
 

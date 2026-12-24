@@ -1,13 +1,13 @@
-# Notch Island
+# Milki Notch Island
 
 Turns the MacBook notch into a Dynamic Island for your AI apps, calendar, music and files.
 
-![Notch Island showing working agents, music, a file drop and the open view](docs/demo.gif)
+![Milki Notch Island showing working agents, music, a file drop and the open view](docs/demo.gif)
 
 ## Download
 
-1. Download **[Notch Island.dmg](https://github.com/milki1991/notch-island/releases/latest/download/Notch.Island.dmg)** and open it.
-2. Drag **Notch Island** onto **Applications**, then open it from there.
+1. Download **[Milki Notch Island.dmg](https://github.com/milki1991/notch-island/releases/latest/download/Milki.Notch.Island.dmg)** and open it.
+2. Drag **Milki Notch Island** onto **Applications**, then open it from there.
 3. The first time, macOS says it can't check the app, because it isn't registered with Apple. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
 
 A short setup then finds your AI apps and lets you choose what to show. Needs macOS 14 or later, on Apple silicon or Intel.
@@ -19,19 +19,22 @@ A short setup then finds your AI apps and lets you choose what to show. Needs ma
 **Closed**, it looks like the normal notch until something is happening:
 
 - An AI is working, needs you, or has finished. When several work at once, you see an icon for each, up to three.
-- Music is playing: album cover and moving bars, tinted from the cover.
+- An AI app sends a notification: it opens in the notch, and a click takes you to the app.
+- Music is playing in any app: album cover and moving bars, tinted from the cover.
 - You grab a file: a drop area springs open until you let go.
 
 | Several AIs working | Music playing |
 |---|---|
 | ![](docs/agent.png) | ![](docs/music.png) |
 
+![A notification from an AI app](docs/notice.png)
+
 **Open** (move the pointer onto the notch):
 
 - **AI apps:** any app you add. Common ones are found for you. Claude Code and Codex also show each session or task. Click one to jump to it.
 - **Calendar:** what is on now and in the next 7 days.
 - **File tray:** drop files in, click to open, drag out when needed. It only points to your files and never copies or deletes them.
-- **Music:** Spotify and Apple Music controls.
+- **Music:** cover and controls for whatever is playing, in a music app or a browser.
 
 ![The open notch with AI apps, calendar, file tray and music](docs/open.png)
 
@@ -45,8 +48,8 @@ Needs the Xcode Command Line Tools (`xcode-select --install`). `./package.sh` ma
 git clone https://github.com/milki1991/notch-island.git
 cd notch-island
 ./build.sh
-cp -R "Notch Island.app" /Applications/
-open "/Applications/Notch Island.app"
+cp -R "Milki Notch Island.app" /Applications/
+open "/Applications/Milki Notch Island.app"
 ```
 
 On a Mac without a notch it shows as a pill at the top of the main display.
@@ -58,14 +61,15 @@ All optional. macOS asks for each one.
 | Permission | Used for |
 |---|---|
 | Calendar | Showing your next events |
-| Automation (Spotify, Music) | Album covers and the playback buttons |
-| Accessibility | Seeing when an AI app is replying, by looking for its Stop button and the chat's title |
+| Accessibility | Seeing when an AI app is replying, by looking for its Stop button and the chat's title, and showing notifications from the AI apps you added |
 
 The app is signed ad hoc, so macOS treats every new version as a new app and asks again.
 
 ## Privacy
 
-There is no server, account or analytics. The only network request is for the album cover, from Spotify's image servers. Agent status is read, never written, from the files Claude Code and Codex keep in your home folder.
+There is no server, account or analytics. Agent status is read, never written, from the files Claude Code and Codex keep in your home folder. Notifications are read only while their banner is on screen, only from the AI apps you added, and are never saved or sent.
+
+What is playing comes from macOS itself. Only if that stops working does the app ask Spotify or Apple Music directly, which needs a permission and, for Spotify, downloads the cover from its image servers.
 
 ## Limitations
 
@@ -74,6 +78,9 @@ There is no server, account or analytics. The only network request is for the al
 - AI used in a browser tab is not detected. Save the site as an app (in Safari, File > Add to Dock) and add that instead.
 - Reply detection sees only the chat open in the window, and matches English button labels.
 - Codex does not record when it is waiting for you, so it shows only working or idle.
+- Notifications show only when macOS shows a banner for them, so not in a Focus or for apps with banners turned off.
+- Reading what is playing uses a private part of macOS and may break with an update. Spotify and Apple Music have a fallback.
+- Browsers count as players, so a video in a tab can appear as music.
 - The music bars are animated, not measured from the sound.
 
 Not affiliated with Apple, Anthropic, OpenAI, xAI or Spotify.

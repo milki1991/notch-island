@@ -75,7 +75,7 @@ struct Cover: View {
                     .clipShape(RoundedRectangle(cornerRadius: size * 0.24, style: .continuous))
                     .id(ObjectIdentifier(art)).transition(.blurReplace)
             } else {
-                AppIcon(bundle: Music.apps[track.app] ?? "", size: size).transition(.blurReplace)
+                AppIcon(bundle: track.bundle, size: size).transition(.blurReplace)
             }
         }
         .frame(width: size, height: size)

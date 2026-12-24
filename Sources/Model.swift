@@ -17,6 +17,7 @@ final class Model: ObservableObject {
     private var all: [Agent] = []
     @Published var isOpen = false { didSet { if !isOpen { customizing = false } else if !oldValue { slowRefresh() } } }
     @Published var peek: Agent?
+    @Published var notice: Notice?
     @Published var now = Date()
     @Published var front: String?   // bundle id of the app in use
     @Published var notch = CGSize(width: 180, height: 32)
@@ -33,6 +34,8 @@ final class Model: ObservableObject {
     private var ticks = 0
     private var finished: [String: Date] = [:]
     private var peekID = 0
+    private let banners = BannerWatcher()
+    private var noticeID = 0
 
     func start() {
         watch = tray.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }   // it changes the notch size
@@ -50,6 +53,7 @@ final class Model: ObservableObject {
             guard let self, let id = app?.bundleIdentifier, id != Bundle.main.bundleIdentifier else { return }
             self.front = id
             if let p = self.peek, self.inUse(p) { self.peek = nil }
+            if self.shows(.quietInFront), self.notice?.bundle == id { self.notice = nil }
         }
         tick()
         let t = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.tick() }
@@ -71,7 +75,7 @@ final class Model: ObservableObject {
         }
         guard let new else { art = nil; tint = .white; return }
         let sameSong = old?.app == new.app && old?.title == new.title && old?.artist == new.artist
-        if !sameSong || art == nil, shows(.music) {
+        if !sameSong || art == nil || old?.cover != new.cover, shows(.music) {
             if old?.app != new.app { art = nil; tint = .white }
             music.fetchArt(for: new)
         }
@@ -88,11 +92,12 @@ final class Model: ObservableObject {
         if isOpen || !active.isEmpty { now = Date() }
         guard !reading else { return }
         reading = true
-        let apps = prefs.apps
+        let apps = prefs.apps, wantsNotices = shows(.notices)
         queue.async { [weak self] in
             guard let self else { return }
+            let notices = wantsNotices ? self.banners.fresh(apps.filter(\.on)) : []
             let found = self.reader.read(apps)
-            DispatchQueue.main.async { self.apply(found); self.reading = false }
+            DispatchQueue.main.async { notices.forEach(self.show); self.apply(found); self.reading = false }
         }
     }
 
@@ -160,7 +165,21 @@ final class Model: ObservableObject {
         if let p = peek, !visible(p) { peek = nil }
     }
 
+    func show(_ n: Notice) {
+        guard shows(.notices), prefs.follows(n.bundle), !isOpen, !(shows(.quietInFront) && n.bundle == front) else { return }
+        peek = nil
+        notice = n
+        noticeID += 1
+        let id = noticeID
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6) { [weak self] in
+            if self?.noticeID == id { self?.notice = nil }
+        }
+    }
+    var alerting: Bool { peek != nil || notice != nil }
+
     private func announce(_ a: Agent) {
+        if notice?.bundle == a.iconBundle { return }   // its own notification says more
+        notice = nil
         peek = a
         peekID += 1
         let id = peekID
@@ -228,6 +247,7 @@ final class Model: ObservableObject {
             return CGSize(width: shows(.event) ? 700 : 540, height: notch.height + body)
         }
         if catching { return CGSize(width: CatchView.size.width, height: notch.height + CatchView.size.height) }
+        if notice != nil { return CGSize(width: max(400, notch.width + 2 * wing), height: notch.height + NoticeView.height) }
         if peek != nil { return CGSize(width: max(360, notch.width + 2 * wing), height: notch.height + 46) }
         return CGSize(width: notch.width + (hasWings ? 2 * wing : 0), height: notch.height)
     }

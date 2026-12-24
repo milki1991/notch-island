@@ -104,7 +104,7 @@ struct IslandView: View {
     @Namespace private var space   // carries the cover from the closed notch into the player
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var flare: CGFloat { model.isOpen || model.catching ? 10 : (model.hasWings || model.peek != nil) ? 6 : 0 }
+    private var flare: CGFloat { model.isOpen || model.catching ? 10 : (model.hasWings || model.alerting) ? 6 : 0 }
     /// A little give on the way out, none on the way back.
     private var motion: Animation {
         reduceMotion ? .easeOut(duration: 0.12) : model.isOpen || model.catching || model.hasWings ? .spring(response: 0.42, dampingFraction: model.isOpen ? 0.80 : 0.72) : .spring(response: 0.34, dampingFraction: 1)
@@ -119,19 +119,20 @@ struct IslandView: View {
     var body: some View {
         let size = model.size
         ZStack(alignment: .top) {
-            NotchShape(flare: flare, radius: model.isOpen || model.catching ? 24 : model.peek != nil ? 18 : 10).fill(.black)
+            NotchShape(flare: flare, radius: model.isOpen || model.catching ? 24 : model.alerting ? 18 : 10).fill(.black)
             // Laid out at its final width, so text never reflows while the shape moves.
             Group {
                 if model.isOpen { OpenView(model: model, space: space).frame(width: size.width).transition(swap) }
                 else if model.catching {
                     CatchView(tray: model.tray).padding(.top, model.notch.height).frame(width: size.width, height: size.height).transition(swap)
                 }
+                else if let n = model.notice { NoticeView(model: model, notice: n).frame(width: size.width).id(n).transition(swap) }
                 else if let a = model.peek { PeekView(model: model, agent: a).frame(width: size.width).transition(swap) }
                 else { Wings(model: model, space: space).transition(swap) }
             }
         }
         .frame(width: size.width + 2 * flare, height: size.height)
-        .clipShape(NotchShape(flare: flare, radius: model.isOpen || model.catching ? 24 : model.peek != nil ? 18 : 10))
+        .clipShape(NotchShape(flare: flare, radius: model.isOpen || model.catching ? 24 : model.alerting ? 18 : 10))
         .shadow(color: .black.opacity(model.isOpen || model.catching ? 0.45 : 0), radius: 14, y: 5)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(motion, value: size)
@@ -206,6 +207,29 @@ struct PeekView: View {
         .buttonStyle(.plain)
         .padding(.top, model.notch.height)
     }
+}
+
+/// A notification from an AI app.
+struct NoticeView: View {
+    @ObservedObject var model: Model
+    var notice: Notice
+    var body: some View {
+        Button { notice.open(); model.notice = nil } label: {
+            HStack(spacing: 12) {
+                AppIcon(bundle: notice.bundle, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(notice.title).font(.system(size: 13, weight: .semibold)).foregroundStyle(.white).lineLimit(1)
+                    if !notice.body.isEmpty { Text(notice.body).font(.system(size: 12)).foregroundStyle(soft).lineLimit(2) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 20).frame(height: Self.height)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, model.notch.height)
+    }
+    static let height: CGFloat = 66
 }
 
 struct OpenView: View {
@@ -349,9 +373,9 @@ struct Footer: View {
                     .id(t.title + t.artist).transition(.blurReplace)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Bars(playing: t.playing, color: model.tint, height: 20).fixedSize().padding(.trailing, 10)
-                    IconButton(symbol: "backward.fill", label: "Previous") { model.music.send("previous track", to: t.app) }
-                    IconButton(symbol: t.playing ? "pause.fill" : "play.fill", label: "Play or pause") { model.music.send("playpause", to: t.app) }
-                    IconButton(symbol: "forward.fill", label: "Next") { model.music.send("next track", to: t.app) }
+                    IconButton(symbol: "backward.fill", label: "Previous") { model.music.send(.previous, to: t) }
+                    IconButton(symbol: t.playing ? "pause.fill" : "play.fill", label: "Play or pause") { model.music.send(.toggle, to: t) }
+                    IconButton(symbol: "forward.fill", label: "Next") { model.music.send(.next, to: t) }
                 }
                 .animation(.smooth(duration: 0.35), value: t.title + t.artist)
             } else {

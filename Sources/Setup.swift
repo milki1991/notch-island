@@ -33,7 +33,7 @@ final class SetupWindow: NSObject, NSWindowDelegate {
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 580, height: 560),
                           styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
         super.init()
-        window.title = "Set up Notch Island"
+        window.title = "Set up Milki Notch Island"
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isMovableByWindowBackground = true
@@ -76,7 +76,7 @@ struct SetupView: View {
 
     @ViewBuilder private var page: some View {
         switch setup.step {
-        case 0: Page(title: "Welcome to Notch Island",
+        case 0: Page(title: "Welcome to Milki Notch Island",
                      text: "See what your AI apps are doing, what's next in your calendar and what's playing, right in the notch. Setting up takes about a minute.") { Spacer(minLength: 0) }
         case 1: Page(title: "Which AI apps do you use?",
                      text: model.prefs.apps.isEmpty ? "None were found automatically. Add the ones you use." : "These were found on your Mac. Add any other app you like.") { apps }
@@ -123,7 +123,7 @@ struct SetupView: View {
 
     private var extras: some View {
         VStack(spacing: 0) {
-            extra(.music, "music.note", "Music", "Album cover and controls for Spotify and Apple Music", .music)
+            extra(.music, "music.note", "Music", "Album cover and controls for any music app", .music)
             extra(.event, "calendar", "Calendar", "Your next events from the Calendar app", .calendar)
             extra(.tray, "tray.and.arrow.down", "File tray", "Drop files on the notch and pick them up later", .files)
             Spacer(minLength: 0)
@@ -140,17 +140,14 @@ struct SetupView: View {
 
     private var permissions: some View {
         VStack(spacing: 0) {
-            SetupRow(symbol: "text.bubble", title: "Chat progress",
-                     text: "Shows when an AI is replying. In the settings that open, turn on Notch Island. It only looks for the app's Stop button and the chat's title.") {
+            SetupRow(symbol: "text.bubble", title: "Chat progress and notifications",
+                     text: "In the settings that open, turn on Milki Notch Island. It only looks at your AI apps: their Stop button, the chat's title and their notifications.") {
                 allowed(model.repliesOn, "Open Settings") { ReplyWatcher.ask() }
             }
             if model.shows(.event) {
                 SetupRow(symbol: "calendar", title: "Calendar", text: "Shows your next events. Nothing is changed or sent anywhere.") {
                     allowed(model.calendarOn, "Allow") { model.calendar.request { model.slowRefresh() } }
                 }
-            }
-            if model.shows(.music) {
-                SetupRow(symbol: "music.note", title: "Music", text: "macOS asks the first time a song plays. Choose Allow to see covers and use the controls.") { EmptyView() }
             }
             Spacer(minLength: 0)
         }
@@ -164,7 +161,7 @@ struct SetupView: View {
     private var last: some View {
         VStack(spacing: 0) {
             SetupRow(symbol: "power", title: "Open at login",
-                     text: Setup.inApplications ? "Start Notch Island when you turn on your Mac" : "Move Notch Island to your Applications folder first, then open it again.") {
+                     text: Setup.inApplications ? "Start Milki Notch Island when you turn on your Mac" : "Move Milki Notch Island to your Applications folder first, then open it again.") {
                 Toggle("Open at login", isOn: Binding(get: { setup.login }, set: { setup.setLogin($0) }))
                     .labelsHidden().toggleStyle(.switch).disabled(!Setup.inApplications)
             }
