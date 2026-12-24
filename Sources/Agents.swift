@@ -41,11 +41,12 @@ final class AgentReader {
     private var codexMeta: [String: (id: String, cwd: String, user: Bool)] = [:]
     private var codexNames: [String: String] = [:]
     private var codexTurn: [String: (running: Bool, since: Date)] = [:]
+    private var codexRead: [String: Date] = [:]
     private let iso: ISO8601DateFormatter = {
         let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
     }()
 
-    func read(_ list: [AIApp]) -> [Agent] { claude() + codex() + apps.read(list) }
+    func read(_ list: [AIApp]) -> [Agent] { claude() + (list.contains { $0.bundle == "com.openai.codex" && $0.on } ? codex() : []) + apps.read(list) }
 
     // MARK: Claude Code — one JSON file per live session
 
@@ -137,13 +138,14 @@ final class AgentReader {
             let quiet = Date().timeIntervalSince(stamp)
             // The marker can scroll out of the tail during a long turn, so remember the last one.
             var turn = codexTurn[file.path] ?? (quiet < 60, stamp)
-            for line in tail(file, 200_000).reversed() where line.contains("\"event_msg\"") {
+            if codexRead[file.path] != stamp { for line in tail(file, 200_000).reversed() where line.contains("\"event_msg\"") {
                 guard let d = object(line.data(using: .utf8)),
                       let t = (d["payload"] as? [String: Any])?["type"] as? String else { continue }
                 let at = (d["timestamp"] as? String).flatMap(iso.date(from:)) ?? stamp
                 if t == "task_started" { turn = (true, at); break }
                 if t == "task_complete" || t == "turn_aborted" { turn = (false, at); break }
-            }
+            } }
+            codexRead[file.path] = stamp
             codexTurn[file.path] = turn
             let working = turn.running && quiet < 900
             let folder = (meta.cwd as NSString).lastPathComponent

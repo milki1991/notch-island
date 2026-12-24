@@ -92,6 +92,7 @@ What is playing comes from macOS itself. Only if that stops working does the app
 - Notifications show only when macOS shows a banner for them, so not in a Focus or for apps with banners turned off.
 - Reading what is playing uses a private part of macOS and may break with an update. Spotify and Apple Music have a fallback.
 - Music in a browser tab is not shown, because macOS cannot tell it from a video or a call.
+- Other notch apps, such as Boring Notch, NotchNook or Alcove, use the same spot. Run one at a time.
 - The music bars are animated, not measured from the sound.
 
 Not affiliated with Apple, Anthropic, OpenAI, xAI or Spotify.

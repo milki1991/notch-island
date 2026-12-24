@@ -15,16 +15,18 @@ struct Notice: Hashable {
 final class BannerWatcher {
     private var seen: [Notice: Date] = [:]
     private var before: Set<Notice> = []
+    /// A banner can vanish and return while it animates. After this, the same words are a new notification.
+    private static let settle: TimeInterval = 15
     private let sample = ProcessInfo.processInfo.environment["NOTCH_HOME"].map { $0 + "/banners.json" }   // test data
 
     /// Banners that appeared since the last look.
     func fresh(_ apps: [AIApp]) -> [Notice] { news(in: sample.map(Self.read) ?? onScreen(apps)) }
 
     func news(in found: [Notice], now: Date = Date()) -> [Notice] {
-        let new = found.filter { !before.contains($0) && now.timeIntervalSince(seen[$0] ?? .distantPast) > 1800 }
+        let new = found.filter { !before.contains($0) && now.timeIntervalSince(seen[$0] ?? .distantPast) > Self.settle }
         before = Set(found)
         for n in found { seen[n] = now }
-        seen = seen.filter { now.timeIntervalSince($0.value) < 1800 }
+        seen = seen.filter { now.timeIntervalSince($0.value) < Self.settle }
         // Many at once means Notification Center was opened, not that they are new.
         return new.count > 2 ? [] : new
     }

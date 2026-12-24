@@ -36,6 +36,7 @@ final class Model: ObservableObject {
     private var peekID = 0
     private let banners = BannerWatcher()
     private var noticeID = 0
+    private var pauseID = 0
 
     func start() {
         watch = tray.objectWillChange.sink { [weak self] in self?.objectWillChange.send() }   // it changes the notch size
@@ -65,12 +66,14 @@ final class Model: ObservableObject {
         guard new != track else { return }
         let old = track
         track = new
+        pauseID += 1
         if let new, new.playing { musicLive = true }
         else if new == nil { musicLive = false }
         else {
             // Let the bars settle before the notch closes over them.
+            let id = pauseID
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
-                if self?.track?.playing != true { self?.musicLive = false }
+                if self?.pauseID == id { self?.musicLive = false }
             }
         }
         guard let new else { art = nil; tint = .white; return }
@@ -142,6 +145,7 @@ final class Model: ObservableObject {
     func set(_ item: Item, _ value: Bool, ask: Bool = true) {
         prefs.set(item, value)
         refilter()
+        if item == .music, value, art == nil, let track { music.fetchArt(for: track) }   // it started while Music was off
         if item == .event {
             slowRefresh()
             if value, ask, !calendar.granted { calendar.request { [weak self] in self?.slowRefresh() } }

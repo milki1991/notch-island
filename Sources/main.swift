@@ -87,17 +87,17 @@ final class App: NSObject, NSApplicationDelegate {
         return model.shows(.tray) && !model.tray.draggingOut && p.changeCount != dragCount && p.types?.contains(.fileURL) == true
     }
 
-    func trackPointer() {
+    func trackPointer(at mouse: NSPoint = NSEvent.mouseLocation) {
         guard !pinned else { return }
         let carrying = filesInHand()
         if model.tray.incoming != carrying { model.tray.incoming = carrying }
         if model.tray.draggingOut { return }
         let size = model.size, f = panel.frame
-        var zone = CGRect(x: f.midX - size.width / 2, y: f.maxY - size.height, width: size.width, height: size.height)
+        var zone = CGRect(x: f.midX - size.width / 2, y: f.maxY - size.height, width: size.width, height: size.height + 1)   // +1: at the very top edge y equals maxY, which a rect leaves out
         if model.isOpen { zone = zone.insetBy(dx: -10, dy: -10) }
         else if carrying { zone = zone.insetBy(dx: -40, dy: -30) }   // an easier target with files in hand
-        let hit = zone.contains(NSEvent.mouseLocation)
-        let clickable = hit && (model.isOpen || model.peek != nil || carrying)
+        let hit = zone.contains(mouse)
+        let clickable = hit && (model.isOpen || model.alerting || carrying)
         if panel.ignoresMouseEvents == clickable { panel.ignoresMouseEvents = !clickable }
 
         if hit {
@@ -105,8 +105,8 @@ final class App: NSObject, NSApplicationDelegate {
             let since = inside ?? Date()
             inside = since
             // The pause keeps it shut when the pointer only passes through to a display above.
-            // A peek stays a peek, so it can be clicked.
-            if !carrying, !model.isOpen, model.peek == nil, Date().timeIntervalSince(since) > 0.18 { model.isOpen = true }
+            // An alert stays an alert, so it can be clicked.
+            if !carrying, !model.isOpen, !model.alerting, Date().timeIntervalSince(since) > 0.18 { model.isOpen = true }
         } else {
             inside = nil
             let since = outside ?? Date()
@@ -131,6 +131,13 @@ if CommandLine.arguments.contains("--enable-login") {
     do { try SMAppService.mainApp.register() } catch { print("error: \(error.localizedDescription)") }
     print("login status: \(SMAppService.mainApp.status.rawValue) (1 = enabled, 2 = needs approval)")
     exit(0)
+}
+
+// Two copies would draw over each other, so the one opened last takes over.
+if ProcessInfo.processInfo.environment["NOTCH_HOME"] == nil, !CommandLine.arguments.contains("--open") {
+    for id in [Bundle.main.bundleIdentifier, "local.notch-island"].compactMap({ $0 }) {
+        for other in NSRunningApplication.runningApplications(withBundleIdentifier: id) where other != .current { other.terminate() }
+    }
 }
 
 let app = NSApplication.shared

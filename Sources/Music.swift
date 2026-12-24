@@ -17,7 +17,7 @@ final class Music {
     var onArt: ((Track, NSImage?) -> Void)?
     static let apps = ["Spotify": "com.spotify.client", "Music": "com.apple.Music"]
     private var watcher: Process?
-    private var system = false, asked = 0, restarts = 0
+    private var system = false, asked = 0, restarts = 0, started = Date()
     private var browserHasIt = false
     private var current: Track?, announced: Track?   // shown now, and last said by Spotify or Apple Music
     private var direct: Bool { !system || browserHasIt }   // talk to the player itself
@@ -74,6 +74,7 @@ final class Music {
         p.standardError = FileHandle.nullDevice
         guard (try? p.run()) != nil else { return }
         watcher = p
+        started = Date()
         DispatchQueue.global(qos: .utility).async { [weak self] in
             var rest = Data()
             while case let d = pipe.fileHandleForReading.availableData, !d.isEmpty {
@@ -104,8 +105,8 @@ final class Music {
     }
     private func watcherEnded() {
         watcher = nil
-        restarts += 1
-        guard system, restarts < 5 else { system = false; return }
+        restarts = Date().timeIntervalSince(started) > 600 ? 1 : restarts + 1
+        guard system, restarts < 5 else { system = false; show(announced); return }   // nothing else would clear an old song
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in self?.watchSystem() }
     }
 
@@ -183,7 +184,7 @@ final class Music {
             let out = String(decoding: d, as: UTF8.self)
             guard spotify else { self?.onArt?(t, Self.image(fromAppleScript: out)); return }
             guard let u = URL(string: out.trimmingCharacters(in: .whitespacesAndNewlines)), u.scheme == "https",
-                  let h = u.host, h.hasSuffix(".scdn.co") || h.hasSuffix(".spotifycdn.com") else { return }
+                  let h = u.host, h.hasSuffix(".scdn.co") || h.hasSuffix(".spotifycdn.com") else { self?.onArt?(t, nil); return }   // a local file has no cover
             URLSession.shared.dataTask(with: u) { data, _, _ in
                 let image = data.flatMap(NSImage.init(data:))
                 DispatchQueue.main.async { self?.onArt?(t, image) }
