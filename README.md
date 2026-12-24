@@ -4,13 +4,24 @@ Turns the MacBook notch into a Dynamic Island for your AI apps, calendar, music 
 
 ![Milki Notch Island showing working agents, music, a file drop and the open view](docs/demo.gif)
 
-## Download
+## Installation guide
 
-1. Download **[Milki Notch Island.dmg](https://github.com/milki1991/notch-island/releases/latest/download/Milki.Notch.Island.dmg)** and open it.
-2. Drag **Milki Notch Island** onto **Applications**, then open it from there.
-3. The first time, macOS says it can't check the app, because it isn't registered with Apple. Click **Done**, open **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
+Needs macOS 14 or later, on Apple silicon or Intel.
 
-A short setup then finds your AI apps and lets you choose what to show. Needs macOS 14 or later, on Apple silicon or Intel.
+1. **Download** [Milki Notch Island.dmg](https://github.com/milki1991/notch-island/releases/latest/download/Milki.Notch.Island.dmg) and open it.
+2. **Drag** Milki Notch Island onto Applications.
+3. **Open** it from your Applications folder.
+
+> [!IMPORTANT]
+> **The first time you open it, macOS will say it can't check the app**, because it isn't registered with Apple. To open it anyway:
+>
+> 1. Click **Done** on the message.
+> 2. Go to **System Settings > Privacy & Security** and scroll down.
+> 3. Click **Open Anyway** next to Milki Notch Island, then confirm.
+>
+> You only do this once per version.
+
+A short setup then finds your AI apps and lets you choose what to show.
 
 <img src="docs/setup.png" width="480" alt="Setup page with a list of AI apps to choose from">
 
